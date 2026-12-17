@@ -14,4 +14,10 @@
 
 音频回环使用 [Microsoft WASAPI](https://learn.microsoft.com/windows/win32/coreaudio/loopback-recording)。可选的系统输出切换功能使用未公开的 IPolicyConfig 接口，参考了[接口定义](https://docs.lizardbyte.dev/projects/sunshine/v2026.906.222525/PolicyConfig_8h.html)。
 
-[VB-CABLE](https://vb-audio.com/Cable/) 是 VB-Audio 的独立软件。切换模式可使用系统中现有的虚拟播放设备。Win2HomePod 不包含驱动程序，驱动的许可条款由其提供方规定。
+## Win2HomePod 虚拟声卡
+
+`Driver/PortCls` 基于 Microsoft [SimpleAudioSample](https://github.com/microsoft/Windows-driver-samples/tree/d65f6bb4041fa74f969e78ce2cfc230a71e824b4/audio/simpleaudiosample)，保留 Microsoft 的版权声明，使用 [Microsoft Public License](https://github.com/576469377/Win2HomePod/blob/main/Driver/PortCls/LICENSE)。本项目修改了播放拓扑、支持的音频格式、时钟和流生命周期，删除采集端点、测试音及保存音频的路径。包含该驱动的发行包需保留 `Device/LICENSE`。
+
+构建使用微软提供的 Windows SDK 和 Windows Driver Kit，工具本身不随软件分发。
+
+[VB-CABLE](https://vb-audio.com/Cable/) 是 VB-Audio 的独立软件。客户端可以兼容已安装的 VB-CABLE，不分发该软件，独立虚拟声卡的构建和运行也不依赖它。

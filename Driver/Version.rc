@@ -1,0 +1,26 @@
+#include <winver.h>
+1 VERSIONINFO
+ FILEVERSION 0,2,0,0
+ PRODUCTVERSION 0,2,0,0
+ FILEOS VOS_NT_WINDOWS32
+ FILETYPE VFT_DRV
+ FILESUBTYPE VFT2_DRV_SOUND
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName", "Win2HomePod contributors"
+            VALUE "FileDescription", "Win2HomePod virtual playback device"
+            VALUE "FileVersion", "0.2.0.0"
+            VALUE "InternalName", "Win2HomePod"
+            VALUE "OriginalFilename", "Win2HomePod.sys"
+            VALUE "ProductName", "Win2HomePod"
+            VALUE "ProductVersion", "0.2.0.0"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

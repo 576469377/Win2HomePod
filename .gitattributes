@@ -1,0 +1,4 @@
+# Keep the INF byte-identical for cross-checking the returned driver catalog.
+Driver/Win2HomePod.inf text eol=lf
+Driver/PortCls/LICENSE text eol=lf
+*.png binary

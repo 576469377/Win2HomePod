@@ -12,19 +12,36 @@ namespace Win2HomePod
         public string Id { get; private set; }
         public bool IsMusic { get { return Id == "qqmusic"; } }
         public bool SwitchOutput { get; private set; }
+        public bool IsVirtualSpeaker { get; private set; }
         public override string ToString() { return Name; }
 
         public static List<AudioSource> List()
+        {
+            return List(Capture.ListPlaybackDevices);
+        }
+
+        internal static List<AudioSource> List(Action<Capture.AddDevice> enumerate)
         {
             var items = new List<AudioSource>
             {
                 new AudioSource { Name = "同步播放  ·  系统默认输出", Id = "" }
             };
-            Capture.ListOutputs((id, name) => {
+            AudioSource speaker = null, cable = null;
+            enumerate((id, name, isHomePod) => {
+                if (isHomePod != 0)
+                {
+                    speaker = speaker ?? new AudioSource {
+                        Name = "切换系统输出  ·  Win2HomePod", Id = id, SwitchOutput = true, IsVirtualSpeaker = true
+                    };
+                    items.Add(new AudioSource { Name = "仅此设备  ·  " + name, Id = id, IsVirtualSpeaker = true });
+                    return;
+                }
                 if (name.Equals("CABLE Input (VB-Audio Virtual Cable)", StringComparison.OrdinalIgnoreCase))
-                    items.Insert(0, new AudioSource { Name = "切换系统输出  ·  VB-CABLE", Id = id, SwitchOutput = true });
+                    cable = new AudioSource { Name = "切换系统输出  ·  VB-CABLE", Id = id, SwitchOutput = true };
                 items.Add(new AudioSource { Name = name, Id = id });
             });
+            if (cable != null) items.Insert(0, cable);
+            if (speaker != null) items.Insert(0, speaker);
             items.Add(new AudioSource { Name = "仅 QQ 音乐  ·  测试", Id = "qqmusic" });
             return items;
         }
@@ -48,10 +65,10 @@ namespace Win2HomePod
     internal sealed class Capture : IDisposable
     {
         [UnmanagedFunctionPointer(CallingConvention.Cdecl, CharSet = CharSet.Unicode)]
-        internal delegate void AddDevice(string id, string name);
+        internal delegate void AddDevice(string id, string name, int isHomePod);
 
         [DllImport("Loopback.dll", CallingConvention = CallingConvention.Cdecl, PreserveSig = false)]
-        internal static extern void ListOutputs(AddDevice callback);
+        internal static extern void ListPlaybackDevices(AddDevice callback);
 
         [DllImport("Loopback.dll", CallingConvention = CallingConvention.Cdecl,
             CharSet = CharSet.Unicode, ExactSpelling = true, PreserveSig = false)]

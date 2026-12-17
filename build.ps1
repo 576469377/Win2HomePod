@@ -4,7 +4,8 @@ param(
     [string]$SevenZip,
     [switch]$Test,
     [switch]$Package,
-    [string]$Preview
+    [string]$Preview,
+    [string]$SignedDriver
 )
 
 $ErrorActionPreference = 'Stop'
@@ -16,6 +17,12 @@ try {
     $fw = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
     $csc = Join-Path $vs 'MSBuild\Current\Bin\Roslyn\csc.exe'
     $msbuild = Join-Path $vs 'MSBuild\Current\Bin\MSBuild.exe'
+    if ($SignedDriver) {
+        if (!$Package) { throw '-SignedDriver requires -Package.' }
+        & .\Driver\verify-package.ps1 -Directory $SignedDriver
+        & $msbuild Driver\Device.vcxproj /p:Configuration=Release /p:Platform=x64 /nologo /v:minimal
+        if ($LASTEXITCODE) { throw 'Device manager compilation failed.' }
+    }
 
     $null = New-Item -ItemType Directory -Force -Path 'bin\engine','obj','packages'
     $engine = 'bin\engine\nyxr.exe'
@@ -89,7 +96,19 @@ try {
         Copy-Item docs\preview.png -Destination "$out\docs"
         Copy-Item bin\Win2HomePod.exe,bin\Loopback.dll,README.md,LICENSE,THIRD_PARTY.md -Destination $out
         foreach ($file in $files) { Copy-Item "bin\engine\$file" -Destination "$out\engine" }
-        Compress-Archive -Path $out -DestinationPath 'bin\Win2HomePod-win-x64.zip' -Force
+        $archiveName = 'Win2HomePod-win-x64.zip'
+        if ($SignedDriver) {
+            $archiveName = 'Win2HomePod-win-x64-device.zip'
+            $null = New-Item -ItemType Directory -Force -Path "$out\Device"
+            Copy-Item bin\Win2HomePodDevice.exe,Driver\PortCls\LICENSE -Destination "$out\Device"
+            foreach ($type in @('inf','sys','cat')) {
+                Copy-Item -LiteralPath (Join-Path $SignedDriver "Win2HomePod.$type") -Destination "$out\Device"
+            }
+            & .\Driver\verify-package.ps1 -Directory "$out\Device"
+            $test = Start-Process -FilePath "$out\Device\Win2HomePodDevice.exe" -ArgumentList '--check' -PassThru -Wait -WindowStyle Hidden
+            if ($test.ExitCode -ne 0) { throw 'SetupAPI did not accept the signed package.' }
+        }
+        Compress-Archive -Path $out -DestinationPath "bin\$archiveName" -Force
     }
     Write-Host 'Built bin\Win2HomePod.exe'
 }

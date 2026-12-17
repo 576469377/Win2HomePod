@@ -37,6 +37,7 @@ namespace Win2HomePod
             {
                 TestParser();
                 TestRoute();
+                TestDevices();
                 TestAudio();
                 Task.Run((Func<Task>)TestStream).GetAwaiter().GetResult();
                 Render(args.FirstOrDefault());
@@ -57,6 +58,31 @@ namespace Win2HomePod
                 "1. '客厅' at 192.168.1.20:7000 (model=AudioAccessory, et=, cn=)\r\n" +
                 "2. 'Duplicate' at 192.168.1.20:7000 (model=Other, et=, cn=)\n");
             Check(found.Count == 1 && found[0].Name == "客厅", "UTF-8 discovery and deduplication");
+        }
+
+        private static void TestDevices()
+        {
+            var empty = AudioSource.List(add => add("physical", "Speakers", 0));
+            Check(empty[0].Id == "" && !empty.Any(d => d.SwitchOutput), "mirror without a driver");
+            var native = AudioSource.List(add => add("driver", "自定义名称", 1));
+            Check(native[0].Id == "driver" && native[0].SwitchOutput && native[0].IsVirtualSpeaker,
+                  "native device without VB-CABLE, identified after rename");
+            Check(native.Count(d => d.Id == "driver" && !d.SwitchOutput) == 1,
+                  "explicit virtual device selection preserves Windows route");
+            foreach (bool reverse in new[] { true, false })
+            {
+                var devices = AudioSource.List(add => {
+                    if (reverse) add("driver", "Speakers", 1);
+                    add("vb", "CABLE Input (VB-Audio Virtual Cable)", 0);
+                    if (!reverse) add("driver", "Speakers", 1);
+                });
+                Check(devices[0].Id == "driver" && devices[1].Id == "vb" && devices[1].SwitchOutput,
+                      "native first with both drivers, reverse=" + reverse);
+            }
+            var existing = AudioSource.List(add => add("legacy", "CABLE Input (VB-Audio Virtual Cable)", 0));
+            Check(existing[0].Id == "legacy" && existing[0].SwitchOutput, "legacy route compatibility");
+            var similar = AudioSource.List(add => add("physical", "Win2HomePod", 0));
+            Check(!similar.Any(d => d.SwitchOutput || d.IsVirtualSpeaker), "display name alone cannot trigger a switch");
         }
 
         private static void TestRoute()
@@ -194,6 +220,18 @@ namespace Win2HomePod
         {
             var controller = new App();
             var window = controller.View;
+            var source = (ComboBox)window.FindName("Source");
+            source.ItemsSource = AudioSource.List(add => add("driver", "扬声器 (Win2HomePod)", 1));
+            source.SelectedIndex = 0;
+            var hint = (TextBlock)window.FindName("RouteHint");
+            Check(hint.Text.Contains("Win2HomePod") && !hint.Text.Contains("CABLE") &&
+                  ((Button)window.FindName("Action")).Content.ToString() == "连接并切换输出",
+                  "virtual speaker UI without VB-CABLE");
+            source.SelectedIndex = 2;
+            Check(hint.Text.Contains("音量合成器") &&
+                  ((Button)window.FindName("Action")).Content.ToString() == "连接音箱",
+                  "app-specific route UI");
+            source.SelectedIndex = 0;
             var content = (FrameworkElement)window.Content;
             var size = new Size(790,516);
             content.Measure(size);

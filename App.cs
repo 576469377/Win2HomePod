@@ -12,7 +12,7 @@ using System.Windows.Threading;
 using Forms = System.Windows.Forms;
 
 [assembly: AssemblyTitle("Win2HomePod")]
-[assembly: AssemblyVersion("0.1.0.0")]
+[assembly: AssemblyVersion("0.2.0.0")]
 
 namespace Win2HomePod
 {
@@ -144,7 +144,11 @@ namespace Win2HomePod
         {
             var item = source.SelectedItem as AudioSource;
             if (item == null) return;
-            Find<TextBlock>("RouteHint").Text = item.SwitchOutput
+            Find<TextBlock>("RouteHint").Text = item.IsVirtualSpeaker
+                ? (item.SwitchOutput
+                    ? "连接后，跟随系统默认输出的应用将切到 Win2HomePod。断开时自动恢复原播放设备。"
+                    : "仅投放发往 Win2HomePod 的声音。可在 Windows 音量合成器中将指定应用的输出设为 Win2HomePod。")
+                : item.SwitchOutput
                 ? "将默认声音切到 CABLE Input，断开后恢复。应用需跟随系统输出，请先确认 CABLE Output 未用作通话麦克风。"
                 : item.IsMusic ? "只投放 QQ 音乐进程的声音。本地仍然播放，需先打开播放器。"
                 : "将所选设备的声音同步到音箱，本地仍然播放。系统默认输出在连接时确定。";

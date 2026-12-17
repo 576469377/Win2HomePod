@@ -1,10 +1,12 @@
 # Win2HomePod
 
-在 Windows 上通过局域网把电脑声音送到 HomePod。连接后，跟随系统默认输出的应用会一起切到音箱，断开时恢复之前的播放设备。也可以让电脑和音箱同时播放。
+在 Windows 上通过局域网把电脑声音送到 HomePod。无需安装额外声卡就可以同步播放。配合可用的虚拟播放设备，连接后能把跟随系统默认输出的应用一起切到音箱，断开时恢复之前的播放设备。
 
-![Win2HomePod 中文界面](docs/preview.png)
+![Win2HomePod 中文界面，使用模拟的虚拟播放设备](docs/preview.png)
 
-**当前为 0.1.0 预览版。** 目标平台为 Windows 11 x64。已在 Windows 上测试 WASAPI 采集，并用本机模拟接收端验证 AirPlay 2 配对和加密静音音频包。实际 HomePod 播放和 Windows 默认设备的实机切换仍待验证。
+*预览图使用模拟设备，实际选项以 Windows 已加载的播放设备为准。*
+
+**当前为 0.2.0 开发预览版，目标平台为 Windows 11 x64。** 仓库新增独立的 [Win2HomePod 虚拟声卡](https://github.com/576469377/Win2HomePod/tree/main/Driver)。驱动已编译并通过 WDK 静态检查，尚未取得微软签名，普通便携包不会安装该驱动。WASAPI 采集和模拟接收端的 AirPlay 2 加密静音传输已在本地测试。驱动加载、默认设备的实机切换和真实 HomePod 播放仍待验证。
 
 ## 第一次连接
 
@@ -18,12 +20,16 @@
 
 | 电脑声音 | 连接后的行为 | 需要注意 |
 | --- | --- | --- |
+| 切换系统输出 · Win2HomePod | 临时切换到独立虚拟播放设备，断开后恢复原输出 | 需要已加载的 Win2HomePod 驱动，无需 VB-CABLE |
+| 仅此设备 · Win2HomePod | 只发送路由到虚拟声卡的音频，保留 Windows 默认输出 | 在 Windows 音量合成器里给游戏或浏览器单独选输出 |
 | 切换系统输出 · VB-CABLE | 将 Windows 默认播放设备临时切到 CABLE Input，从该设备采集声音并发送到音箱 | 只对跟随系统默认输出的应用生效。请先确认通话和录音软件没有在用 CABLE Output |
 | 同步播放 · 系统默认输出 | 采集连接时的默认播放设备，保留本地声音 | 后续切换设备需重新连接 |
 | 指定播放设备 | 同步该设备上的声音，如 Voicemeeter Input | 适合已有调音台的用户 |
 | 仅 QQ 音乐 · 测试 | 采集 QQ 音乐进程及其子进程，保留本地声音 | 先打开播放器。此选项用于单应用排查 |
 
-系统切换模式复用已安装的 [VB-CABLE](https://vb-audio.com/Cable/)。程序会识别标准名称 `CABLE Input (VB-Audio Virtual Cable)`，不安装、重命名或分发驱动。没有该设备仍可以同步播放。Windows 设备列表中显示的是 CABLE Input，连接目标在 Win2HomePod 中选择。
+客户端优先识别独立声卡。已安装 [VB-CABLE](https://vb-audio.com/Cable/) 的用户也可继续使用原来的 `CABLE Input (VB-Audio Virtual Cable)`。两个设备都没有时，默认使用同步播放。Windows 的声音设置中选择电脑播放设备，在本程序中选择目标音箱。
+
+只有带签名驱动的完整包才有 `Device` 目录。使用这种包时，先退出主程序，运行 `Device\Win2HomePodDevice.exe`，确认安装并检查 Windows 默认输出，然后启动主程序。再次运行设备管理工具可以移除设备。虚拟设备本身不会在本地放音，未连接时请把 Windows 默认输出保留在耳机或扬声器上。
 
 切换模式只请求更改普通播放和多媒体播放角色，不设置默认通讯设备。程序会尝试在断开时恢复原设备，保留你在连接期间手动选择的新设备。该功能使用 Windows 的非公开 IPolicyConfig 接口，部分系统可能不可用。强制结束程序、断电或原设备被拔出后，如声音未恢复，请在 Windows 声音设置中重新选择原输出。
 
@@ -57,4 +63,4 @@
 
 ## 许可
 
-Win2HomePod 的原创代码使用 [MIT 许可证](LICENSE)。传输引擎和驱动信息见 [第三方说明](THIRD_PARTY.md)。
+应用与构建工具使用 [MIT 许可证](LICENSE)。基于微软示例的 `Driver/PortCls` 代码使用 [MS-PL](https://github.com/576469377/Win2HomePod/blob/main/Driver/PortCls/LICENSE)。传输引擎和驱动信息见 [第三方说明](THIRD_PARTY.md)。

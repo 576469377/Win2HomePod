@@ -61,7 +61,24 @@ static HRESULT ActivateProcess(DWORD pid, IAudioClient** client) {
     return callback->client.CopyTo(client);
 }
 
-using DeviceCallback = void (__cdecl*)(const wchar_t*, const wchar_t*);
+using DeviceCallback = void (__cdecl*)(const wchar_t*, const wchar_t*, int);
+
+// Driver/Win2HomePod.inf writes the marker on the speaker endpoint. Some
+// audio stacks expose only the underlying device interface's friendly name.
+static bool IsHomePodDevice(IPropertyStore* properties) {
+    static const PROPERTYKEY marker = {
+        {0x21500f71, 0x0a03, 0x4b85, {0xa1,0x17,0x3e,0x17,0x75,0xd0,0xa3,0xd3}}, 2
+    };
+    PROPVARIANT value = {};
+    bool found = SUCCEEDED(properties->GetValue(marker, &value)) &&
+                 value.vt == VT_UI4 && value.ulVal == 1;
+    PropVariantClear(&value);
+    if (found) return true;
+    found = SUCCEEDED(properties->GetValue(PKEY_DeviceInterface_FriendlyName, &value)) &&
+            value.vt == VT_LPWSTR && value.pwszVal && _wcsicmp(value.pwszVal, L"Win2HomePod") == 0;
+    PropVariantClear(&value);
+    return found;
+}
 
 API DefaultOutput(int role, LPWSTR* result) {
     if (role != eConsole && role != eMultimedia) return E_INVALIDARG;
@@ -96,7 +113,7 @@ API SetOutput(int role, LPCWSTR id) {
     return policy->SetDefaultEndpoint(id, static_cast<ERole>(role));
 }
 
-API ListOutputs(DeviceCallback add) {
+API ListPlaybackDevices(DeviceCallback add) {
     ComPtr<IMMDeviceEnumerator> devices;
     CHECK(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_ALL, IID_PPV_ARGS(&devices)));
     ComPtr<IMMDeviceCollection> outputs;
@@ -112,7 +129,7 @@ API ListOutputs(DeviceCallback add) {
             FAILED(output->GetId(&id))) continue;
         PROPVARIANT name = {};
         if (SUCCEEDED(properties->GetValue(PKEY_Device_FriendlyName, &name)) && name.vt == VT_LPWSTR)
-            add(id, name.pwszVal);
+            add(id, name.pwszVal, IsHomePodDevice(properties.Get()) ? 1 : 0);
         PropVariantClear(&name);
         CoTaskMemFree(id);
     }
